@@ -6,9 +6,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
+      '@': path.resolve(import.meta.dirname, 'src'),
       // `server-only` throws outside React Server Components; tests run server code directly.
-      'server-only': path.resolve(__dirname, 'test/empty.ts'),
+      'server-only': path.resolve(import.meta.dirname, 'test/empty.ts'),
     },
   },
   test: {

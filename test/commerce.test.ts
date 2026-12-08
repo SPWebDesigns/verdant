@@ -22,7 +22,7 @@ let db: Db;
 
 beforeAll(async () => {
   const lite = drizzle(new PGlite('memory://'), { schema });
-  await migrate(lite, { migrationsFolder: path.resolve(__dirname, '../drizzle') });
+  await migrate(lite, { migrationsFolder: path.resolve(import.meta.dirname, '../drizzle') });
   await seed(lite);
   db = lite as unknown as Db;
 }, 30_000);
