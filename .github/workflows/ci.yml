@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck & tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:cov
+
+  postgres:
+    name: Integration tests on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: verdant
+          POSTGRES_PASSWORD: verdant
+          POSTGRES_DB: verdant
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U verdant" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://verdant:verdant@localhost:5432/verdant
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build and smoke-test against Postgres
+        run: |
+          npm run build
+          npm start -- -p 3000 &
+          npx wait-on -t 60000 http://localhost:3000
+          curl -fsS http://localhost:3000/shop | grep -q "Monstera Deliciosa"
+          curl -fsS "http://localhost:3000/search?q=pet+safe+low+light" | grep -q "Parlor Palm"
+
+  e2e:
+    name: Playwright e2e
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
